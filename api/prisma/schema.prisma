@@ -1,0 +1,89 @@
+// Modelo de dados das PoCs 01 e 02 (Figura 13 do relatorio)
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client" // Prisma sem engine Rust; conecta pelo driver adapter do MySQL/MariaDB
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum TipoInsumo {
+  MEDICAMENTO
+  PERECIVEL
+  ALTO_GIRO
+  GERAL
+}
+
+enum OrigemTipo {
+  COMPRA_DIRETA
+  SUBVENCAO
+  DOACAO
+}
+
+enum TipoMov {
+  ENTRADA
+  SAIDA
+  RECUSA
+  DESCARTE
+}
+
+model Item {
+  id            Int        @id @default(autoincrement())
+  nome          String
+  categoria     String
+  tipo          TipoInsumo
+  estoqueMinimo Int
+  bloqueado     Boolean    @default(false)
+  lotes         Lote[]
+  alertas       Alerta[]
+}
+
+model Lote {
+  id            Int            @id @default(autoincrement())
+  item          Item           @relation(fields: [itemId], references: [id])
+  itemId        Int
+  numero        String?
+  validade      DateTime?
+  saldo         Int
+  origem        OrigemTipo
+  documento     String // NF, termo de subvencao ou termo de doacao
+  bloqueado     Boolean        @default(false)
+  criadoEm      DateTime       @default(now())
+  movimentacoes Movimentacao[]
+
+  @@index([itemId, validade])
+}
+
+model Setor {
+  id              Int            @id @default(autoincrement())
+  nome            String
+  centroCusto     String
+  tiposPermitidos Json // ex.: ["MEDICAMENTO"] para a Enfermagem
+  movimentacoes   Movimentacao[]
+}
+
+model Movimentacao {
+  id            Int      @id @default(autoincrement())
+  tipo          TipoMov
+  lote          Lote     @relation(fields: [loteId], references: [id])
+  loteId        Int
+  quantidade    Int
+  setor         Setor?   @relation(fields: [setorId], references: [id])
+  setorId       Int?
+  usuarioId     Int
+  justificativa String?
+  criadaEm      DateTime @default(now()) // log inalteravel (RNF04)
+}
+
+// RN17 - alerta de ressuprimento registrado quando saldo <= estoque minimo
+model Alerta {
+  id         Int      @id @default(autoincrement())
+  item       Item     @relation(fields: [itemId], references: [id])
+  itemId     Int
+  saldoAtual Int
+  minimo     Int
+  mensagem   String
+  criadoEm   DateTime @default(now())
+}
