@@ -7,7 +7,8 @@ import { saidasRouter } from './controllers/saidas';
 
 export const app = express();
 
-app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' }));
+// WEB_ORIGIN aceita uma ou mais origens separadas por vírgula
+app.use(cors({ origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((o) => o.trim()) }));
 app.use(express.json());
 
 app.get('/api/saude', (_req, res) => res.json({ status: 'ok' }));

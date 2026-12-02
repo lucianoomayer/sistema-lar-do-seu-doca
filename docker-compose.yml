@@ -9,7 +9,7 @@ services:
       MYSQL_USER: doca
       MYSQL_PASSWORD: doca123
     ports:
-      - "3306:3306"
+      - "3309:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

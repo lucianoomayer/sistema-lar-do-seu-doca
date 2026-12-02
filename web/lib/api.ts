@@ -73,3 +73,71 @@ export const ROTULO_ORIGEM: Record<string, string> = {
   SUBVENCAO: 'Subvenção',
   DOACAO: 'Doação',
 };
+
+// ---- Apoio ao visual (painel, estoque e menu lateral) ----
+
+export const estaVencido = (l: Pick<Lote, 'validade'>) =>
+  !!l.validade && new Date(l.validade).getTime() < Date.now();
+
+// Mesmo critério das telas do protótipo: bloqueado/vencido, prioritário (vence em até 10 dias) ou OK
+export type StatusLote = 'bloqueado' | 'prioritario' | 'ok';
+export const DIAS_PRIORITARIO = 10;
+
+export function statusLote(l: Lote): StatusLote {
+  if (l.bloqueado || estaVencido(l)) return 'bloqueado';
+  const dias = diasParaVencer(l.validade);
+  return dias !== null && dias <= DIAS_PRIORITARIO ? 'prioritario' : 'ok';
+}
+
+export interface LoteDoItem extends Lote {
+  item: Item;
+}
+
+export interface Movimentacao {
+  id: number;
+  tipo: 'ENTRADA' | 'SAIDA' | 'RECUSA' | 'DESCARTE';
+  quantidade: number;
+  justificativa: string | null;
+  criadaEm: string;
+  lote: {
+    id: number;
+    numero: string | null;
+    origem: string;
+    documento: string;
+    item: { nome: string };
+  };
+  setor: { nome: string } | null;
+}
+
+export interface Alerta {
+  id: number;
+  mensagem: string;
+  criadoEm: string;
+}
+
+// Itens com saldo + todos os lotes (inclusive vencidos), para o painel e a tela de estoque
+export async function carregarEstoque(): Promise<{ itens: Item[]; lotes: LoteDoItem[] }> {
+  const itens = await api<Item[]>('/api/itens');
+  const porItem = await Promise.all(
+    itens.map((item) =>
+      api<Lote[]>(`/api/itens/${item.id}/lotes?todos=true`).then((ls) =>
+        ls.map((l) => ({ ...l, item })),
+      ),
+    ),
+  );
+  return { itens, lotes: porItem.flat() };
+}
+
+// Lotes que ainda têm saldo e pedem atenção (vencidos ou vencendo em até 10 dias)
+export const lotesEmAlerta = (lotes: LoteDoItem[]) =>
+  lotes.filter((l) => l.saldo > 0 && statusLote(l) !== 'ok');
+
+export const formatarDataHora = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+export const formatarNumero = (n: number) => n.toLocaleString('pt-BR');
